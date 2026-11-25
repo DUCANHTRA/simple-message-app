@@ -1,12 +1,8 @@
-import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { LogoutButton } from "@/components/auth/logout-button";
+import { ChatApp } from "@/components/chat/chat-app";
 
-async function HomePageContent() {
-  await connection();
-
+export default async function HomePage() {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
 
@@ -20,24 +16,5 @@ async function HomePageContent() {
     .eq("id", data.claims.sub)
     .single();
 
-  return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-4">
-      <p>Logged in as {profile?.username}</p>
-      <LogoutButton />
-    </main>
-  );
-}
-
-export default function HomePage() {
-  return (
-    <Suspense
-      fallback={
-        <main className="flex min-h-screen items-center justify-center">
-          <p>Loading...</p>
-        </main>
-      }
-    >
-      <HomePageContent />
-    </Suspense>
-  );
+  return <ChatApp currentUsername={profile?.username ?? "Unknown"} />;
 }
