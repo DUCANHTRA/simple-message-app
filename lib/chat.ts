@@ -54,3 +54,68 @@ export async function startDirectChat(username: string): Promise<string> {
   if (error) throw new Error(error.message);
   return data as string;
 }
+
+type MessageRow = {
+  id: string;
+  room_id: string;
+  sender_id: string;
+  content: string | null;
+  created_at: string;
+  profiles: { username: string } | null;
+};
+
+const MESSAGE_COLUMNS =
+  "id, room_id, sender_id, content, created_at, profiles(username)";
+
+function toMessage(row: MessageRow): Message {
+  return {
+    id: row.id,
+    roomId: row.room_id,
+    senderId: row.sender_id,
+    senderName: row.profiles?.username ?? "Unknown",
+    content: row.content,
+    createdAt: row.created_at,
+  };
+}
+
+export async function fetchMessages(
+  roomId: string,
+  before?: string
+): Promise<Message[]> {
+  const supabase = createClient();
+
+  let query = supabase
+    .from("messages")
+    .select(MESSAGE_COLUMNS)
+    .eq("room_id", roomId)
+    .is("deleted_at", null)
+    .order("created_at", { ascending: false })
+    .limit(PAGE_SIZE);
+
+  if (before) {
+    query = query.lt("created_at", before);
+  }
+
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+
+  const rows = (data ?? []) as unknown as MessageRow[];
+  return rows.map(toMessage).reverse();
+}
+
+export async function sendMessage(
+  roomId: string,
+  senderId: string,
+  content: string
+): Promise<Message> {
+  const supabase = createClient();
+
+  const { data, error } = await supabase
+    .from("messages")
+    .insert({ room_id: roomId, sender_id: senderId, content })
+    .select(MESSAGE_COLUMNS)
+    .single();
+
+  if (error) throw new Error(error.message);
+  return toMessage(data as unknown as MessageRow);
+}

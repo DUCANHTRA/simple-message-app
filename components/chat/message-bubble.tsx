@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import type { Message } from "@/lib/fake-data";
+import type { Message } from "@/lib/types";
 
 type Props = {
   message: Message;
@@ -7,6 +7,11 @@ type Props = {
 };
 
 export function MessageBubble({ message, isOwn }: Props) {
+  const time = new Date(message.createdAt).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  
   return (
     <div className={cn("flex", isOwn ? "justify-end" : "justify-start")}>
       <div

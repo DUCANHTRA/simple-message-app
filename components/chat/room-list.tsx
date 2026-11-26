@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import type { Room } from "@/lib/fake-data";
+import type { Room } from "@/lib/types";
 
 type Props = {
   rooms: Room[];
@@ -21,14 +21,9 @@ export function RoomList({ rooms, selectedRoomId, onSelect }: Props) {
           )}
         >
           <Avatar>
-            <AvatarFallback>{room.name[0]}</AvatarFallback>
+            <AvatarFallback>{room.name[0]?.toUpperCase()}</AvatarFallback>
           </Avatar>
-          <div className="min-w-0">
-            <p className="truncate font-medium">{room.name}</p>
-            <p className="truncate text-sm text-muted-foreground">
-              {room.lastMessage || "No messages yet"}
-            </p>
-          </div>
+          <p className="min-w-0 flex-1 truncate font-medium">{room.name}</p>
         </button>
       ))}
     </div>
