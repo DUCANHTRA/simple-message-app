@@ -16,5 +16,10 @@ export default async function HomePage() {
     .eq("id", data.claims.sub)
     .single();
 
-  return <ChatApp currentUsername={profile?.username ?? "Unknown"} />;
+    return (
+    <ChatApp
+      currentUserId={data.claims.sub}
+      currentUsername={profile?.username ?? "Unknown"}
+    />
+  );
 }
