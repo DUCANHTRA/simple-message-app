@@ -2,6 +2,7 @@ export type Room = {
   id: string;
   name: string;
   isGroup: boolean;
+  avatarUrl: string | null;
 };
 
 export type Message = {
@@ -9,6 +10,7 @@ export type Message = {
   roomId: string;
   senderId: string;
   senderName: string;
+  senderAvatarUrl: string | null;
   content: string | null;
   createdAt: string;
   pending?: boolean;
