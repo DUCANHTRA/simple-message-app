@@ -1,9 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Menu, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { PAGE_SIZE, fetchMessages, fetchRooms, sendMessage } from "@/lib/chat";
+import {
+  PAGE_SIZE,
+  fetchMessageById,
+  fetchMessages,
+  fetchMessagesAfter,
+  fetchRooms,
+  sendMessage,
+  subscribeToRoom,
+} from "@/lib/chat";
 import type { Message, Room } from "@/lib/types";
 import { RoomList } from "@/components/chat/room-list";
 import { MessageList } from "@/components/chat/message-list";
@@ -36,6 +44,24 @@ export function ChatApp({ currentUserId, currentUsername }: Props) {
   const [newChatOpen, setNewChatOpen] = useState(false);
 
   const selectedRoom = rooms.find((room) => room.id === selectedRoomId);
+  const latestConfirmedRef = useRef<string | null>(null);
+
+  // The one place that adds a message to the list. It skips ids we already have.
+  const addMessage = useCallback((message: Message) => {
+    setMessages((previous) =>
+      previous.some((m) => m.id === message.id)
+        ? previous
+        : [...previous, message]
+    );
+  }, []);
+
+  // Remember the time of the newest saved message (for catching up)
+  useEffect(() => {
+    const confirmed = messages.filter((m) => !m.pending);
+    latestConfirmedRef.current = confirmed.length
+      ? confirmed[confirmed.length - 1].createdAt
+      : null;
+  }, [messages]);
 
   // Load my rooms once
   useEffect(() => {
@@ -65,6 +91,39 @@ export function ChatApp({ currentUserId, currentUsername }: Props) {
       cancelled = true;
     };
   }, [selectedRoomId]);
+
+  // Listen for new messages in the open room
+  useEffect(() => {
+    if (!selectedRoomId) return;
+    let active = true;
+
+    const unsubscribe = subscribeToRoom(
+      selectedRoomId,
+      async (messageId) => {
+        try {
+          const message = await fetchMessageById(messageId);
+          if (active) addMessage(message);
+        } catch {
+          // Ignore. The message will show up on the next load.
+        }
+      },
+      async () => {
+        const after = latestConfirmedRef.current;
+        if (!after) return;
+        try {
+          const missed = await fetchMessagesAfter(selectedRoomId, after);
+          if (active) missed.forEach(addMessage);
+        } catch {
+          // Ignore. The next load will fill the gap.
+        }
+      }
+    );
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [selectedRoomId, addMessage]);
 
   function handleSelectRoom(roomId: string) {
     if (roomId !== selectedRoomId) {
@@ -107,10 +166,32 @@ export function ChatApp({ currentUserId, currentUsername }: Props) {
 
   async function handleSend(text: string) {
     if (!selectedRoomId) return;
+
+    const roomId = selectedRoomId;
+    const tempId = `temp-${crypto.randomUUID()}`;
+
+    // Show it right away, faded
+    addMessage({
+      id: tempId,
+      roomId,
+      senderId: currentUserId,
+      senderName: currentUsername,
+      content: text,
+      createdAt: new Date().toISOString(),
+      pending: true,
+    });
+
     try {
-      const message = await sendMessage(selectedRoomId, currentUserId, text);
-      setMessages((previous) => [...previous, message]);
+      const message = await sendMessage(roomId, currentUserId, text);
+
+      setMessages((previous) => {
+        if (previous.some((m) => m.id === message.id)) {
+          return previous.filter((m) => m.id !== tempId);
+        }
+        return previous.map((m) => (m.id === tempId ? message : m));
+      });
     } catch (error) {
+      setMessages((previous) => previous.filter((m) => m.id !== tempId));
       toast.error("Could not send the message");
       throw error;
     }
