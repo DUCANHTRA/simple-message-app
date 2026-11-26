@@ -11,4 +11,5 @@ export type Message = {
   senderName: string;
   content: string | null;
   createdAt: string;
+  pending?: boolean;
 };

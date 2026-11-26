@@ -17,7 +17,8 @@ export function MessageBubble({ message, isOwn }: Props) {
       <div
         className={cn(
           "max-w-[75%] rounded-2xl px-3 py-2 text-sm",
-          isOwn ? "bg-primary text-primary-foreground" : "bg-muted"
+          isOwn ? "bg-primary text-primary-foreground" : "bg-muted",
+          message.pending && "opacity-60"
         )}
       >
         {!isOwn && (

@@ -119,3 +119,77 @@ export async function sendMessage(
   if (error) throw new Error(error.message);
   return toMessage(data as unknown as MessageRow);
 }
+
+export async function fetchMessageById(messageId: string): Promise<Message> {
+  const supabase = createClient();
+
+  const { data, error } = await supabase
+    .from("messages")
+    .select(MESSAGE_COLUMNS)
+    .eq("id", messageId)
+    .single();
+
+  if (error) throw new Error(error.message);
+  return toMessage(data as unknown as MessageRow);
+}
+
+export async function fetchMessagesAfter(
+  roomId: string,
+  after: string
+): Promise<Message[]> {
+  const supabase = createClient();
+
+  const { data, error } = await supabase
+    .from("messages")
+    .select(MESSAGE_COLUMNS)
+    .eq("room_id", roomId)
+    .is("deleted_at", null)
+    .gt("created_at", after)
+    .order("created_at", { ascending: true })
+    .limit(100);
+
+  if (error) throw new Error(error.message);
+
+  const rows = (data ?? []) as unknown as MessageRow[];
+  return rows.map(toMessage);
+}
+
+export function subscribeToRoom(
+  roomId: string,
+  onNewMessage: (messageId: string) => void,
+  onReconnect: () => void
+): () => void {
+  const supabase = createClient();
+  let wasDisconnected = false;
+
+  const channel = supabase
+    .channel(`messages-${roomId}-${crypto.randomUUID()}`)
+    .on(
+      "postgres_changes",
+      {
+        event: "INSERT",
+        schema: "public",
+        table: "messages",
+        filter: `room_id=eq.${roomId}`,
+      },
+      (payload) => onNewMessage(payload.new.id as string)
+    )
+    .subscribe((status) => {
+      if (status === "SUBSCRIBED") {
+        if (wasDisconnected) {
+          wasDisconnected = false;
+          onReconnect();
+        }
+      } else if (
+        status === "CHANNEL_ERROR" ||
+        status === "TIMED_OUT" ||
+        status === "CLOSED"
+      ) {
+        wasDisconnected = true;
+      }
+    });
+
+  return () => {
+    supabase.removeChannel(channel);
+  };
+}
