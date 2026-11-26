@@ -25,6 +25,7 @@ export function MessageList({
   onLoadOlder,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const stickToBottom = useRef(true);
   const savedScroll = useRef<{
     roomId: string;
     height: number;
@@ -33,12 +34,21 @@ export function MessageList({
 
   const oldestId = messages[0]?.id;
   const newestId = messages[messages.length - 1]?.id;
+  const newestSenderId = messages[messages.length - 1]?.senderId;
 
-  // 1. Go to the bottom when the room changes or a new message is added at the end
+  // When the room changes, start by following the bottom again
+  useEffect(() => {
+    stickToBottom.current = true;
+  }, [roomId]);
+
+  // Go to the bottom for a new message, only if we should
   useEffect(() => {
     const el = containerRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [roomId, newestId]);
+    if (!el) return;
+    if (stickToBottom.current || newestSenderId === currentUserId) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [roomId, newestId, newestSenderId, currentUserId]);
 
   // 2. After older messages are added at the top, keep the view where it was
   useLayoutEffect(() => {
@@ -64,6 +74,13 @@ export function MessageList({
     onLoadOlder();
   }
 
+  function handleScroll() {
+    const el = containerRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    stickToBottom.current = distanceFromBottom < 100;
+  }
+
   if (loading) {
     return (
       <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
@@ -81,7 +98,11 @@ export function MessageList({
   }
 
   return (
-    <div ref={containerRef} className="min-h-0 flex-1 overflow-y-auto">
+    <div
+      ref={containerRef}
+      onScroll={handleScroll}
+      className="min-h-0 flex-1 overflow-y-auto"
+    >
       <div className="flex flex-col gap-2 p-4">
         {hasMore && (
           <div className="flex justify-center">
