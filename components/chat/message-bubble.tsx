@@ -5,9 +5,10 @@ import type { Message } from "@/lib/types";
 type Props = {
   message: Message;
   isOwn: boolean;
+  onImageLoad?: () => void;
 };
 
-export function MessageBubble({ message, isOwn }: Props) {
+export function MessageBubble({ message, isOwn, onImageLoad }: Props) {
   const time = new Date(message.createdAt).toLocaleTimeString([], {
     hour: "2-digit",
     minute: "2-digit",
@@ -41,7 +42,23 @@ export function MessageBubble({ message, isOwn }: Props) {
         {!isOwn && (
           <p className="mb-1 text-xs font-medium">{message.senderName}</p>
         )}
-        <p className="whitespace-pre-wrap break-words">{message.content}</p>
+
+        {message.imageUrl && (
+          <a href={message.imageUrl} target="_blank" rel="noopener noreferrer">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={message.imageUrl}
+              alt="Sent picture"
+              onLoad={onImageLoad}
+              className="mb-1 max-h-64 max-w-full rounded-lg object-cover"
+            />
+          </a>
+        )}
+
+        {message.content && (
+          <p className="whitespace-pre-wrap break-words">{message.content}</p>
+        )}
+
         <p className="mt-1 text-right text-[10px] opacity-70">{time}</p>
       </div>
     </div>

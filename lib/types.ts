@@ -12,6 +12,8 @@ export type Message = {
   senderName: string;
   senderAvatarUrl: string | null;
   content: string | null;
+  imagePath: string | null;
+  imageUrl: string | null;
   createdAt: string;
   pending?: boolean;
 };

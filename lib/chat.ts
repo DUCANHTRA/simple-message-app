@@ -65,12 +65,13 @@ type MessageRow = {
   room_id: string;
   sender_id: string;
   content: string | null;
+  image_path: string | null;
   created_at: string;
   profiles: { username: string; avatar_url: string | null } | null;
 };
 
 const MESSAGE_COLUMNS =
-  "id, room_id, sender_id, content, created_at, profiles(username, avatar_url)";
+  "id, room_id, sender_id, content, image_path, created_at, profiles(username, avatar_url)";
 
 function toMessage(row: MessageRow): Message {
   return {
@@ -80,6 +81,8 @@ function toMessage(row: MessageRow): Message {
     senderName: row.profiles?.username ?? "Unknown",
     senderAvatarUrl: row.profiles?.avatar_url ?? null,
     content: row.content,
+    imagePath: row.image_path,
+    imageUrl: null,
     createdAt: row.created_at,
   };
 }
@@ -106,24 +109,34 @@ export async function fetchMessages(
   if (error) throw new Error(error.message);
 
   const rows = (data ?? []) as unknown as MessageRow[];
-  return rows.map(toMessage).reverse();
+    return withImageUrls(rows.map(toMessage).reverse());
 }
 
 export async function sendMessage(
   roomId: string,
   senderId: string,
-  content: string
+  content: string |  null,
+  imagePath: string | null = null
 ): Promise<Message> {
   const supabase = createClient();
 
   const { data, error } = await supabase
     .from("messages")
-    .insert({ room_id: roomId, sender_id: senderId, content })
+    .insert({ 
+      room_id: roomId, 
+      sender_id: senderId, 
+      content ,
+      image_path: imagePath,
+    })
     .select(MESSAGE_COLUMNS)
     .single();
 
   if (error) throw new Error(error.message);
-  return toMessage(data as unknown as MessageRow);
+
+  const [message] = await withImageUrls([
+    toMessage(data as unknown as MessageRow),
+  ]);
+  return message;
 }
 
 export async function fetchMessageById(messageId: string): Promise<Message> {
@@ -136,7 +149,10 @@ export async function fetchMessageById(messageId: string): Promise<Message> {
     .single();
 
   if (error) throw new Error(error.message);
-  return toMessage(data as unknown as MessageRow);
+  const [message] = await withImageUrls([
+    toMessage(data as unknown as MessageRow),
+  ]);
+  return message;
 }
 
 export async function fetchMessagesAfter(
@@ -157,7 +173,7 @@ export async function fetchMessagesAfter(
   if (error) throw new Error(error.message);
 
   const rows = (data ?? []) as unknown as MessageRow[];
-  return rows.map(toMessage);
+    return withImageUrls(rows.map(toMessage));
 }
 
 export function subscribeToRoom(
@@ -198,4 +214,45 @@ export function subscribeToRoom(
   return () => {
     supabase.removeChannel(channel);
   };
+}
+
+export async function uploadChatImage(
+  roomId: string,
+  image: Blob
+): Promise<string> {
+  const supabase = createClient();
+  const path = `${roomId}/${crypto.randomUUID()}.jpg`;
+
+  const { error } = await supabase.storage
+    .from("chat-images")
+    .upload(path, image, { contentType: "image/jpeg" });
+
+  if (error) throw new Error(error.message);
+  return path;
+}
+
+async function withImageUrls(messages: Message[]): Promise<Message[]> {
+  const paths = messages
+    .map((message) => message.imagePath)
+    .filter((path): path is string => path !== null);
+
+  if (paths.length === 0) return messages;
+
+  const supabase = createClient();
+  const { data, error } = await supabase.storage
+    .from("chat-images")
+    .createSignedUrls(paths, 3600);
+
+  if (error || !data) return messages;
+
+  const urlByPath = new Map<string, string>();
+  data.forEach((item) => {
+    if (item.path && item.signedUrl) urlByPath.set(item.path, item.signedUrl);
+  });
+
+  return messages.map((message) =>
+    message.imagePath
+      ? { ...message, imageUrl: urlByPath.get(message.imagePath) ?? null }
+      : message
+  );
 }
