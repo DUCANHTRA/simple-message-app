@@ -9,24 +9,27 @@ type RoomRow = {
   is_group: boolean;
   room_members: {
     user_id: string;
-    profiles: { username: string } | null;
+    profiles: { username: string; avatar_url: string | null } | null;
   }[];
 };
 
 function toRoom(row: RoomRow, currentUserId: string): Room {
   let name = row.name;
+  let avatarUrl: string | null = null;
 
   if (!row.is_group) {
     const other = row.room_members.find(
       (member) => member.user_id !== currentUserId
     );
     name = other?.profiles?.username ?? "Unknown";
+    avatarUrl = other?.profiles?.avatar_url ?? null;
   }
 
   return {
     id: row.id,
     name: name ?? "Unnamed room",
     isGroup: row.is_group,
+    avatarUrl,
   };
 }
 
@@ -35,7 +38,9 @@ export async function fetchRooms(currentUserId: string): Promise<Room[]> {
 
   const { data, error } = await supabase
     .from("rooms")
-    .select("id, name, is_group, room_members(user_id, profiles(username))")
+    .select(
+      "id, name, is_group, room_members(user_id, profiles(username, avatar_url))"
+    )
     .order("created_at", { ascending: false });
 
   if (error) throw new Error(error.message);
@@ -61,11 +66,11 @@ type MessageRow = {
   sender_id: string;
   content: string | null;
   created_at: string;
-  profiles: { username: string } | null;
+  profiles: { username: string; avatar_url: string | null } | null;
 };
 
 const MESSAGE_COLUMNS =
-  "id, room_id, sender_id, content, created_at, profiles(username)";
+  "id, room_id, sender_id, content, created_at, profiles(username, avatar_url)";
 
 function toMessage(row: MessageRow): Message {
   return {
@@ -73,6 +78,7 @@ function toMessage(row: MessageRow): Message {
     roomId: row.room_id,
     senderId: row.sender_id,
     senderName: row.profiles?.username ?? "Unknown",
+    senderAvatarUrl: row.profiles?.avatar_url ?? null,
     content: row.content,
     createdAt: row.created_at,
   };
