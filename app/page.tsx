@@ -14,9 +14,9 @@ async function HomePageContent() {
     redirect("/login");
   }
 
-  const { data: profile } = await supabase
+    const { data: profile } = await supabase
     .from("profiles")
-    .select("username")
+    .select("username, avatar_url")
     .eq("id", data.claims.sub)
     .single();
 
@@ -24,6 +24,7 @@ async function HomePageContent() {
     <ChatApp
       currentUserId={data.claims.sub}
       currentUsername={profile?.username ?? "Unknown"}
+      currentAvatarUrl={profile?.avatar_url ?? null}
     />
   );
 }

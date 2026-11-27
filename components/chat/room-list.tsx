@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { Room } from "@/lib/types";
 
 type Props = {
@@ -21,6 +21,7 @@ export function RoomList({ rooms, selectedRoomId, onSelect }: Props) {
           )}
         >
           <Avatar>
+            <AvatarImage src={room.avatarUrl ?? undefined} alt={room.name} />
             <AvatarFallback>{room.name[0]?.toUpperCase()}</AvatarFallback>
           </Avatar>
           <p className="min-w-0 flex-1 truncate font-medium">{room.name}</p>

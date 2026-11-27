@@ -26,13 +26,16 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import Link from "next/link";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 type Props = {
   currentUserId: string;
   currentUsername: string;
+  currentAvatarUrl: string | null;
 };
 
-export function ChatApp({ currentUserId, currentUsername }: Props) {
+export function ChatApp({ currentUserId, currentUsername, currentAvatarUrl }: Props) {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [loadingRooms, setLoadingRooms] = useState(true);
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
@@ -176,6 +179,7 @@ export function ChatApp({ currentUserId, currentUsername }: Props) {
       roomId,
       senderId: currentUserId,
       senderName: currentUsername,
+      senderAvatarUrl: currentAvatarUrl,
       content: text,
       createdAt: new Date().toISOString(),
       pending: true,
@@ -221,7 +225,16 @@ export function ChatApp({ currentUserId, currentUsername }: Props) {
         )}
       </ScrollArea>
       <div className="flex items-center justify-between gap-2 border-t p-3">
-        <span className="truncate text-sm">{currentUsername}</span>
+        <Link
+          href="/settings"
+          className="flex min-w-0 items-center gap-2 hover:underline"
+        >
+          <Avatar className="size-8">
+            <AvatarImage src={currentAvatarUrl ?? undefined} alt={currentUsername} />
+            <AvatarFallback>{currentUsername[0]?.toUpperCase()}</AvatarFallback>
+          </Avatar>
+          <span className="truncate text-sm">{currentUsername}</span>
+        </Link>
         <LogoutButton />
       </div>
     </div>
