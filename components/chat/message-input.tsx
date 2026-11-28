@@ -9,9 +9,10 @@ import { Input } from "@/components/ui/input";
 
 type Props = {
   onSend: (text: string, image: File | null) => Promise<void>;
+  onTyping?: () => void;
 };
 
-export function MessageInput({ onSend }: Props) {
+export function MessageInput({ onSend, onTyping }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
   const [image, setImage] = useState<File | null>(null);
@@ -99,7 +100,10 @@ export function MessageInput({ onSend }: Props) {
         />
         <Input
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            if (e.target.value) onTyping?.();
+          }}
           placeholder={image ? "Add a caption..." : "Type a message..."}
         />
         <Button type="submit">Send</Button>

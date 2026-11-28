@@ -30,6 +30,8 @@ import {
 } from "@/components/ui/sheet";
 import Link from "next/link";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { joinTyping, trackOnline, type TypingChannel } from "@/lib/realtime";
+import { TypingIndicator } from "@/components/chat/typing-indicator";
 
 type Props = {
   currentUserId: string;
@@ -50,6 +52,10 @@ export function ChatApp({ currentUserId, currentUsername, currentAvatarUrl }: Pr
 
   const selectedRoom = rooms.find((room) => room.id === selectedRoomId);
   const latestConfirmedRef = useRef<string | null>(null);
+
+  const [onlineUserIds, setOnlineUserIds] = useState<Set<string>>(new Set());
+  const [typingNames, setTypingNames] = useState<string[]>([]);
+  const typingRef = useRef<TypingChannel | null>(null);
 
   // The one place that adds a message to the list. It skips ids we already have.
   const addMessage = useCallback((message: Message) => {
@@ -130,11 +136,33 @@ export function ChatApp({ currentUserId, currentUsername, currentAvatarUrl }: Pr
     };
   }, [selectedRoomId, addMessage]);
 
+    // Who is online (one connection for the whole app)
+  useEffect(() => trackOnline(currentUserId, setOnlineUserIds), [currentUserId]);
+
+  // Who is typing in the open room
+  useEffect(() => {
+    if (!selectedRoomId) return;
+
+    const typing = joinTyping(
+      selectedRoomId,
+      currentUserId,
+      currentUsername,
+      setTypingNames
+    );
+    typingRef.current = typing;
+
+    return () => {
+      typing.leave();
+      typingRef.current = null;
+    };
+  }, [selectedRoomId, currentUserId, currentUsername]);
+
   function handleSelectRoom(roomId: string) {
     if (roomId !== selectedRoomId) {
       setMessages([]);
       setHasMore(false);
       setLoadingMessages(true);
+      setTypingNames([]);
       setSelectedRoomId(roomId);
     }
     setDrawerOpen(false);
@@ -171,6 +199,7 @@ export function ChatApp({ currentUserId, currentUsername, currentAvatarUrl }: Pr
 
   async function handleSend(text: string, image: File | null) {
     if (!selectedRoomId) return;
+    typingRef.current?.sendStopped();
     const roomId = selectedRoomId;
     const tempId = `temp-${crypto.randomUUID()}`;
     let previewUrl: string | null = null;
@@ -238,6 +267,7 @@ export function ChatApp({ currentUserId, currentUsername, currentAvatarUrl }: Pr
           <RoomList
             rooms={rooms}
             selectedRoomId={selectedRoomId}
+            onlineUserIds={onlineUserIds}
             onSelect={handleSelectRoom}
           />
         )}
@@ -282,7 +312,13 @@ export function ChatApp({ currentUserId, currentUsername, currentAvatarUrl }: Pr
           >
             <Menu />
           </Button>
-          {selectedRoom?.name ?? "Pick a room"}
+          <div className="min-w-0">
+            <p className="truncate">{selectedRoom?.name ?? "Pick a room"}</p>
+            {selectedRoom?.otherUserId &&
+              onlineUserIds.has(selectedRoom.otherUserId) && (
+                <p className="text-xs font-normal text-green-600">Online</p>
+              )}
+          </div>
         </header>
 
         {selectedRoomId ? (
@@ -296,7 +332,11 @@ export function ChatApp({ currentUserId, currentUsername, currentAvatarUrl }: Pr
               loadingOlder={loadingOlder}
               onLoadOlder={handleLoadOlder}
             />
-            <MessageInput onSend={handleSend} />
+            <TypingIndicator names={typingNames} />
+            <MessageInput
+              onSend={handleSend}
+              onTyping={() => typingRef.current?.sendTyping()}
+            />
           </>
         ) : (
           <div className="flex flex-1 items-center justify-center p-4 text-center text-sm text-muted-foreground">
