@@ -3,6 +3,7 @@ export type Room = {
   name: string;
   isGroup: boolean;
   avatarUrl: string | null;
+  otherUserId: string | null;
 };
 
 export type Message = {

@@ -16,6 +16,7 @@ type RoomRow = {
 function toRoom(row: RoomRow, currentUserId: string): Room {
   let name = row.name;
   let avatarUrl: string | null = null;
+  let otherUserId: string | null = null;
 
   if (!row.is_group) {
     const other = row.room_members.find(
@@ -23,6 +24,7 @@ function toRoom(row: RoomRow, currentUserId: string): Room {
     );
     name = other?.profiles?.username ?? "Unknown";
     avatarUrl = other?.profiles?.avatar_url ?? null;
+    otherUserId = other?.user_id ?? null;
   }
 
   return {
@@ -30,6 +32,7 @@ function toRoom(row: RoomRow, currentUserId: string): Room {
     name: name ?? "Unnamed room",
     isGroup: row.is_group,
     avatarUrl,
+    otherUserId,
   };
 }
 
