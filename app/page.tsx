@@ -14,7 +14,7 @@ async function HomePageContent() {
     redirect("/login");
   }
 
-    const { data: profile } = await supabase
+  const { data: profile } = await supabase
     .from("profiles")
     .select("username, avatar_url")
     .eq("id", data.claims.sub)
@@ -31,7 +31,7 @@ async function HomePageContent() {
 
 export default function HomePage() {
   return (
-    <Suspense fallback={<main className="p-4">Loading...</main>}>
+    <Suspense fallback={<p>Loading settings...</p>}>
       <HomePageContent />
     </Suspense>
   );
