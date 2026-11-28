@@ -1,9 +1,17 @@
+export type RoomMember = {
+  id: string;
+  username: string;
+  avatarUrl: string | null;
+};
+
 export type Room = {
   id: string;
   name: string;
   isGroup: boolean;
   avatarUrl: string | null;
   otherUserId: string | null;
+  createdBy: string | null;
+  members: RoomMember[];
 };
 
 export type Message = {

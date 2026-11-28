@@ -7,6 +7,7 @@ type RoomRow = {
   id: string;
   name: string | null;
   is_group: boolean;
+  created_by: string | null;
   room_members: {
     user_id: string;
     profiles: { username: string; avatar_url: string | null } | null;
@@ -33,6 +34,12 @@ function toRoom(row: RoomRow, currentUserId: string): Room {
     isGroup: row.is_group,
     avatarUrl,
     otherUserId,
+    createdBy: row.created_by,
+    members: row.room_members.map((member) => ({
+      id: member.user_id,
+      username: member.profiles?.username ?? "Unknown",
+      avatarUrl: member.profiles?.avatar_url ?? null,
+    })),
   };
 }
 
@@ -42,7 +49,7 @@ export async function fetchRooms(currentUserId: string): Promise<Room[]> {
   const { data, error } = await supabase
     .from("rooms")
     .select(
-      "id, name, is_group, room_members(user_id, profiles(username, avatar_url))"
+      "id, name, is_group, created_by, room_members(user_id, profiles(username, avatar_url))"
     )
     .order("created_at", { ascending: false });
 
