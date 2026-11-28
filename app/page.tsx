@@ -11,7 +11,7 @@ async function HomePageContent() {
   const { data } = await supabase.auth.getClaims();
 
   if (!data?.claims) {
-    redirect("/login");
+    redirect("/welcome");
   }
 
   const { data: profile } = await supabase
