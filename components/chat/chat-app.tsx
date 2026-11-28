@@ -11,7 +11,9 @@ import {
   fetchRooms,
   sendMessage,
   subscribeToRoom,
+  uploadChatImage,
 } from "@/lib/chat";
+import { resizeToJpeg } from "@/lib/image";
 import type { Message, Room } from "@/lib/types";
 import { RoomList } from "@/components/chat/room-list";
 import { MessageList } from "@/components/chat/message-list";
@@ -167,27 +169,41 @@ export function ChatApp({ currentUserId, currentUsername, currentAvatarUrl }: Pr
     }
   }
 
-  async function handleSend(text: string) {
+  async function handleSend(text: string, image: File | null) {
     if (!selectedRoomId) return;
-
     const roomId = selectedRoomId;
     const tempId = `temp-${crypto.randomUUID()}`;
-
-    // Show it right away, faded
-    addMessage({
-      id: tempId,
-      roomId,
-      senderId: currentUserId,
-      senderName: currentUsername,
-      senderAvatarUrl: currentAvatarUrl,
-      content: text,
-      createdAt: new Date().toISOString(),
-      pending: true,
-    });
+    let previewUrl: string | null = null;
 
     try {
-      const message = await sendMessage(roomId, currentUserId, text);
+      // 1. Shrink the picture
+      const blob = image ? await resizeToJpeg(image) : null;
+      if (blob) previewUrl = URL.createObjectURL(blob);
 
+      // 2. Show a faded bubble right away
+      addMessage({
+        id: tempId,
+        roomId,
+        senderId: currentUserId,
+        senderName: currentUsername,
+        senderAvatarUrl: currentAvatarUrl,
+        content: text || null,
+        imagePath: null,
+        imageUrl: previewUrl,
+        createdAt: new Date().toISOString(),
+        pending: true,
+      });
+
+      // 3. Upload the picture, then 4. save the message
+      const imagePath = blob ? await uploadChatImage(roomId, blob) : null;
+      const message = await sendMessage(
+        roomId,
+        currentUserId,
+        text || null,
+        imagePath
+      );
+
+      // 5. Swap the faded bubble for the real one
       setMessages((previous) => {
         if (previous.some((m) => m.id === message.id)) {
           return previous.filter((m) => m.id !== tempId);
@@ -198,6 +214,8 @@ export function ChatApp({ currentUserId, currentUsername, currentAvatarUrl }: Pr
       setMessages((previous) => previous.filter((m) => m.id !== tempId));
       toast.error("Could not send the message");
       throw error;
+    } finally {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
     }
   }
 
