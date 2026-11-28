@@ -81,6 +81,13 @@ export function MessageList({
     stickToBottom.current = distanceFromBottom < 100;
   }
 
+  function handleImageLoad() {
+    const el = containerRef.current;
+    if (el && stickToBottom.current) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }
+
   if (loading) {
     return (
       <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
@@ -121,6 +128,7 @@ export function MessageList({
             key={message.id}
             message={message}
             isOwn={message.senderId === currentUserId}
+            onImageLoad={handleImageLoad}
           />
         ))}
       </div>
