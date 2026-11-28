@@ -30,9 +30,12 @@ export async function updateSession(request: NextRequest) {
   const isLoggedIn = !!data?.claims;
 
   const path = request.nextUrl.pathname;
-  const isAuthPage = path.startsWith("/login") || path.startsWith("/signup");
+  const isAuthPage =
+    path.startsWith("/login") ||
+    path.startsWith("/signup") ||
+    path.startsWith("/welcome");
 
-  if (!isLoggedIn && !isAuthPage) {
+  if (!isLoggedIn && path !== "/" && !isAuthPage) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);
