@@ -1,3 +1,4 @@
+import { Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { Room } from "@/lib/types";
@@ -6,6 +7,7 @@ type Props = {
   rooms: Room[];
   selectedRoomId: string | null;
   onlineUserIds: Set<string>;
+  unreadByRoom: Record<string, number>;
   onSelect: (roomId: string) => void;
 };
 
@@ -13,6 +15,7 @@ export function RoomList({
   rooms,
   selectedRoomId,
   onlineUserIds,
+  unreadByRoom,
   onSelect,
 }: Props) {
   return (
@@ -20,6 +23,7 @@ export function RoomList({
       {rooms.map((room) => {
         const isOnline =
           room.otherUserId !== null && onlineUserIds.has(room.otherUserId);
+        const unread = unreadByRoom[room.id] ?? 0;
 
         return (
           <button
@@ -33,7 +37,13 @@ export function RoomList({
             <div className="relative">
               <Avatar>
                 <AvatarImage src={room.avatarUrl ?? undefined} alt={room.name} />
-                <AvatarFallback>{room.name[0]?.toUpperCase()}</AvatarFallback>
+                <AvatarFallback>
+                  {room.isGroup ? (
+                    <Users className="size-4" />
+                  ) : (
+                    room.name[0]?.toUpperCase()
+                  )}
+                </AvatarFallback>
               </Avatar>
               {isOnline && (
                 <span
@@ -42,7 +52,21 @@ export function RoomList({
                 />
               )}
             </div>
-            <p className="min-w-0 flex-1 truncate font-medium">{room.name}</p>
+
+            <p
+              className={cn(
+                "min-w-0 flex-1 truncate",
+                unread > 0 ? "font-bold" : "font-medium"
+              )}
+            >
+              {room.name}
+            </p>
+
+            {unread > 0 && (
+              <span className="rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">
+                {unread > 99 ? "99+" : unread}
+              </span>
+            )}
           </button>
         );
       })}
