@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { MessageBubble } from "@/components/chat/message-bubble";
+import { MessageListSkeleton } from "@/components/chat/message-list-skeleton";
 import type { Message } from "@/lib/types";
 
 type Props = {
@@ -89,11 +90,7 @@ export function MessageList({
   }
 
   if (loading) {
-    return (
-      <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-        Loading...
-      </div>
-    );
+    return <MessageListSkeleton />;
   }
 
   if (messages.length === 0) {

@@ -20,6 +20,7 @@ import {
 import { resizeToJpeg } from "@/lib/image";
 import type { Message, Room } from "@/lib/types";
 import { RoomList } from "@/components/chat/room-list";
+import { RoomListSkeleton } from "@/components/chat/room-list-skeleton";
 import { MessageList } from "@/components/chat/message-list";
 import { MessageInput } from "@/components/chat/message-input";
 import { NewChatDialog } from "@/components/chat/new-chat-dialog";
@@ -353,7 +354,7 @@ export function ChatApp({ currentUserId, currentUsername, currentAvatarUrl }: Pr
       </div>
       <ScrollArea className="min-h-0 flex-1">
         {loadingRooms ? (
-          <p className="p-4 text-sm text-muted-foreground">Loading...</p>
+          <RoomListSkeleton />
         ) : rooms.length === 0 ? (
           <p className="p-4 text-sm text-muted-foreground">
             No chats yet. Start one!
