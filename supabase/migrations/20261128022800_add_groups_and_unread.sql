@@ -147,3 +147,20 @@ begin
   where room_id = _room_id and user_id = _user_id;
 end;
 $$;
+
+revoke execute on function public.mark_room_read(uuid) from public, anon;
+grant execute on function public.mark_room_read(uuid) to authenticated;
+
+revoke execute on function public.get_unread_counts() from public, anon;
+grant execute on function public.get_unread_counts() to authenticated;
+
+revoke execute on function public.create_group_room(text, text[]) from public, anon;
+grant execute on function public.create_group_room(text, text[]) to authenticated;
+
+revoke execute on function public.add_group_member(uuid, text) from public, anon;
+grant execute on function public.add_group_member(uuid, text) to authenticated;
+
+revoke execute on function public.remove_group_member(uuid, uuid) from public, anon;
+grant execute on function public.remove_group_member(uuid, uuid) to authenticated;
+
+alter publication supabase_realtime add table public.room_members;
