@@ -25,6 +25,7 @@ import { MessageInput } from "@/components/chat/message-input";
 import { NewChatDialog } from "@/components/chat/new-chat-dialog";
 import { NewGroupDialog } from "@/components/chat/new-group-dialog";
 import { GroupInfoDialog } from "@/components/chat/group-info-dialog";
+import { ModeToggle } from "@/components/mode-toggle";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -378,7 +379,10 @@ export function ChatApp({ currentUserId, currentUsername, currentAvatarUrl }: Pr
           </Avatar>
           <span className="truncate text-sm">{currentUsername}</span>
         </Link>
-        <LogoutButton />
+        <div className="flex items-center">
+          <ModeToggle />
+          <LogoutButton />
+        </div>
       </div>
     </div>
   );
