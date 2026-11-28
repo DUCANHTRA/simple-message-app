@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Menu, Plus } from "lucide-react";
+import { Menu, Plus, Users } from "lucide-react";
 import { toast } from "sonner";
 import {
   PAGE_SIZE,
@@ -9,7 +9,11 @@ import {
   fetchMessages,
   fetchMessagesAfter,
   fetchRooms,
+  fetchUnreadCounts,
+  markRoomRead,
   sendMessage,
+  subscribeToAllMessages,
+  subscribeToMyRooms,
   subscribeToRoom,
   uploadChatImage,
 } from "@/lib/chat";
@@ -19,6 +23,8 @@ import { RoomList } from "@/components/chat/room-list";
 import { MessageList } from "@/components/chat/message-list";
 import { MessageInput } from "@/components/chat/message-input";
 import { NewChatDialog } from "@/components/chat/new-chat-dialog";
+import { NewGroupDialog } from "@/components/chat/new-group-dialog";
+import { GroupInfoDialog } from "@/components/chat/group-info-dialog";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -49,8 +55,25 @@ export function ChatApp({ currentUserId, currentUsername, currentAvatarUrl }: Pr
   const [hasMore, setHasMore] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [newChatOpen, setNewChatOpen] = useState(false);
+  const [unreadByRoom, setUnreadByRoom] = useState<Record<string, number>>({});
+  const [newGroupOpen, setNewGroupOpen] = useState(false);
+  const [groupInfoOpen, setGroupInfoOpen] = useState(false);
+  const selectedRoomIdRef = useRef<string | null>(null);
 
   const selectedRoom = rooms.find((room) => room.id === selectedRoomId);
+
+  const refreshRooms = useCallback(async () => {
+    try {
+      setRooms(await fetchRooms(currentUserId));
+    } catch {
+      toast.error("Could not refresh rooms");
+    }
+  }, [currentUserId]);
+
+  // Keep a copy of the open room that listeners can read
+  useEffect(() => {
+    selectedRoomIdRef.current = selectedRoomId;
+  }, [selectedRoomId]);
   const latestConfirmedRef = useRef<string | null>(null);
 
   const [onlineUserIds, setOnlineUserIds] = useState<Set<string>>(new Set());
@@ -157,12 +180,71 @@ export function ChatApp({ currentUserId, currentUsername, currentAvatarUrl }: Pr
     };
   }, [selectedRoomId, currentUserId, currentUsername]);
 
+  // Unread counts: load once
+  useEffect(() => {
+    fetchUnreadCounts()
+      .then(setUnreadByRoom)
+      .catch(() => {
+        // Ignore. The badges will fill in later.
+      });
+  }, [currentUserId]);
+
+  // Unread counts: add one for each new message in a room we are not reading
+  useEffect(() => {
+    return subscribeToAllMessages((roomId, senderId) => {
+      if (senderId === currentUserId) return;
+
+      const isReadingIt =
+        roomId === selectedRoomIdRef.current &&
+        document.visibilityState === "visible";
+
+      if (isReadingIt) {
+        markRoomRead(roomId).catch(() => {
+          // Ignore. It will be marked the next time.
+        });
+      } else {
+        setUnreadByRoom((previous) => ({
+          ...previous,
+          [roomId]: (previous[roomId] ?? 0) + 1,
+        }));
+      }
+    });
+  }, [currentUserId]);
+
+  // Rooms: reload the list when someone adds us to a room
+  useEffect(() => {
+    return subscribeToMyRooms(currentUserId, () => {
+      void refreshRooms();
+    });
+  }, [currentUserId, refreshRooms]);
+
+  // When the tab comes back to the front: mark the open room read, then check the counts
+  useEffect(() => {
+    async function handleVisible() {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const roomId = selectedRoomIdRef.current;
+        if (roomId) await markRoomRead(roomId);
+        setUnreadByRoom(await fetchUnreadCounts());
+      } catch {
+        // Ignore.
+      }
+    }
+
+    document.addEventListener("visibilitychange", handleVisible);
+    return () => document.removeEventListener("visibilitychange", handleVisible);
+  }, []);
+
   function handleSelectRoom(roomId: string) {
     if (roomId !== selectedRoomId) {
       setMessages([]);
       setHasMore(false);
       setLoadingMessages(true);
       setTypingNames([]);
+      setUnreadByRoom((previous) => ({ ...previous, [roomId]: 0 }));
+      markRoomRead(roomId).catch(() => {
+        // Ignore. It will be marked the next time.
+      });
       setSelectedRoomId(roomId);
     }
     setDrawerOpen(false);
@@ -175,12 +257,21 @@ export function ChatApp({ currentUserId, currentUsername, currentAvatarUrl }: Pr
 
   async function handleChatStarted(roomId: string) {
     setNewChatOpen(false);
-    try {
-      setRooms(await fetchRooms(currentUserId));
-    } catch {
-      toast.error("Could not refresh rooms");
-    }
+    setNewGroupOpen(false);
+    await refreshRooms();
     handleSelectRoom(roomId);
+  }
+
+  function openNewGroup() {
+    setDrawerOpen(false);
+    setNewGroupOpen(true);
+  }
+
+  async function handleLeftGroup() {
+    setGroupInfoOpen(false);
+    setSelectedRoomId(null);
+    setMessages([]);
+    await refreshRooms();
   }
 
   async function handleLoadOlder() {
@@ -251,9 +342,12 @@ export function ChatApp({ currentUserId, currentUsername, currentAvatarUrl }: Pr
   const sidebar = (
     <div className="flex h-full flex-col">
       <div className="border-b p-4 font-semibold">Rooms</div>
-      <div className="p-3">
-        <Button className="w-full" onClick={openNewChat}>
+      <div className="flex gap-2 p-3">
+        <Button className="flex-1" onClick={openNewChat}>
           <Plus /> New chat
+        </Button>
+        <Button className="flex-1" variant="outline" onClick={openNewGroup}>
+          <Users /> New group
         </Button>
       </div>
       <ScrollArea className="min-h-0 flex-1">
@@ -268,6 +362,7 @@ export function ChatApp({ currentUserId, currentUsername, currentAvatarUrl }: Pr
             rooms={rooms}
             selectedRoomId={selectedRoomId}
             onlineUserIds={onlineUserIds}
+            unreadByRoom={unreadByRoom}
             onSelect={handleSelectRoom}
           />
         )}
@@ -314,7 +409,17 @@ export function ChatApp({ currentUserId, currentUsername, currentAvatarUrl }: Pr
           </Button>
           <div className="min-w-0">
             <p className="truncate">{selectedRoom?.name ?? "Pick a room"}</p>
-            {selectedRoom?.otherUserId &&
+            {selectedRoom?.isGroup && (
+              <button
+                type="button"
+                className="text-xs font-normal text-muted-foreground underline"
+                onClick={() => setGroupInfoOpen(true)}
+              >
+                {selectedRoom.members.length} members
+              </button>
+            )}
+            {!selectedRoom?.isGroup &&
+              selectedRoom?.otherUserId &&
               onlineUserIds.has(selectedRoom.otherUserId) && (
                 <p className="text-xs font-normal text-green-600">Online</p>
               )}
@@ -349,6 +454,19 @@ export function ChatApp({ currentUserId, currentUsername, currentAvatarUrl }: Pr
         open={newChatOpen}
         onOpenChange={setNewChatOpen}
         onStarted={handleChatStarted}
+      />
+      <NewGroupDialog
+        open={newGroupOpen}
+        onOpenChange={setNewGroupOpen}
+        onStarted={handleChatStarted}
+      />
+      <GroupInfoDialog
+        open={groupInfoOpen}
+        onOpenChange={setGroupInfoOpen}
+        room={selectedRoom}
+        currentUserId={currentUserId}
+        onChanged={refreshRooms}
+        onLeft={handleLeftGroup}
       />
     </div>
   );
