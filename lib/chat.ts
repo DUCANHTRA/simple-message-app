@@ -266,3 +266,116 @@ async function withImageUrls(messages: Message[]): Promise<Message[]> {
       : message
   );
 }
+
+export async function createGroupRoom(
+  name: string,
+  usernames: string[]
+): Promise<string> {
+  const supabase = createClient();
+
+  const { data, error } = await supabase.rpc("create_group_room", {
+    group_name: name,
+    member_usernames: usernames,
+  });
+
+  if (error) throw new Error(error.message);
+  return data as string;
+}
+
+export async function addGroupMember(
+  roomId: string,
+  username: string
+): Promise<void> {
+  const supabase = createClient();
+
+  const { error } = await supabase.rpc("add_group_member", {
+    _room_id: roomId,
+    member_username: username,
+  });
+
+  if (error) throw new Error(error.message);
+}
+
+export async function removeGroupMember(
+  roomId: string,
+  userId: string
+): Promise<void> {
+  const supabase = createClient();
+
+  const { error } = await supabase.rpc("remove_group_member", {
+    _room_id: roomId,
+    _user_id: userId,
+  });
+
+  if (error) throw new Error(error.message);
+}
+
+export async function markRoomRead(roomId: string): Promise<void> {
+  const supabase = createClient();
+
+  const { error } = await supabase.rpc("mark_room_read", {
+    _room_id: roomId,
+  });
+
+  if (error) throw new Error(error.message);
+}
+
+export async function fetchUnreadCounts(): Promise<Record<string, number>> {
+  const supabase = createClient();
+
+  const { data, error } = await supabase.rpc("get_unread_counts");
+  if (error) throw new Error(error.message);
+
+  const rows = (data ?? []) as { room_id: string; unread: number }[];
+  const counts: Record<string, number> = {};
+  rows.forEach((row) => {
+    counts[row.room_id] = Number(row.unread);
+  });
+  return counts;
+}
+
+export function subscribeToAllMessages(
+  onInsert: (roomId: string, senderId: string) => void
+): () => void {
+  const supabase = createClient();
+
+  const channel = supabase
+    .channel(`all-messages-${crypto.randomUUID()}`)
+    .on(
+      "postgres_changes",
+      { event: "INSERT", schema: "public", table: "messages" },
+      (payload) => {
+        onInsert(payload.new.room_id as string, payload.new.sender_id as string);
+      }
+    )
+    .subscribe();
+
+  return () => {
+    supabase.removeChannel(channel);
+  };
+}
+
+export function subscribeToMyRooms(
+  userId: string,
+  onChange: () => void
+): () => void {
+  const supabase = createClient();
+
+  const channel = supabase
+    .channel(`my-rooms-${crypto.randomUUID()}`)
+    .on(
+      "postgres_changes",
+      {
+        event: "INSERT",
+        schema: "public",
+        table: "room_members",
+        filter: `user_id=eq.${userId}`,
+      },
+      () => onChange()
+    )
+    .subscribe();
+
+  return () => {
+    supabase.removeChannel(channel);
+  };
+}
